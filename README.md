@@ -1,189 +1,349 @@
 # inteiliDOS
 
+USB drive mounting, saving and safe removal: [USB_STORAGE.md](USB_STORAGE.md).
+
 > "the command line of the future!"
 
-inteiliDOS is an independent, bare-metal operating system written in C and
-NASM assembly. It brings a classic command-line environment to compatible
-PCs from the 1990s, 2000s and early 2010s. It is **NOT** built on Linux or MS-DOS.
+inteiliDOS is a freestanding, 32-bit x86 operating system written in C and NASM
+assembly. This edition is designed for broad compatibility with PC-compatible
+computers from the 1990s through the 2000s and early 2010s, beginning with the
+Intel 80386 instruction set. x86-64 PCs run the same **32-bit kernel**, not a
+native 64-bit kernel. They must provide legacy BIOS/CSM boot and compatible
+VGA/PIC/PIT interfaces.
 
-## MAIN FEATURES
+Source is now in `inteiliDOS/`. Willburd has `legacy`, `2000s`, `2010s`, and
+`x86_64` profiles. See [modern hardware setup](MODERN_HARDWARE.md) for USB
+keyboard, SATA mechanical HDD, firmware requirements, and verified boundaries.
 
-- inteiliShell: command history, file commands and plain-English aliases.
-- **Note: all commands in inteiliShell are case-insensitive meaning you can type them in lowercase and they will be interpreted as uppercase.** 
-- Built-in applications: iEdit text editor, InteiliBASIC interpreter,
-  InteiliSheets spreadsheet, InteiliFile Manager and InteiliTalk speech.
-  inteiliWriter adds word processing and USB TXT/Markdown/PDF/Word
-  export. F8 toggles bold and F9 toggles italic; Markdown/PDF preserve styles.
-  iEdit and InteiliSheets use F2 to save, F3 to load and F10 to quit.
-  In iEdit, F4 deletes the current line.
-- LaunchPad: runs native programs from CD-ROM, floppy disk or USB.
-  Press U in LaunchPad to select USB; browse folders and press Enter to run.
-- Storage: native HDD files, IDE and supported SATA hard drives,
-  floppy access, ISO 9660 CDs, and IDE/SATA optical-drive support.
-- USB storage: mount supported FAT12/16/32 and exFAT drives, choose individual files
-  to copy, save/load in iEdit, BASIC and InteiliSheets, and safely eject.
-- MS-DOS 6.22 emulator: a separate software PC with a persistent virtual
-  HDD for installed programs and saves. Supply installation images on CD,
-  floppy or USB; `MS-DOS /USB` reads images from a mounted USB drive.
-  `MS-DOS /USB USB0:\GAME.IMG` loads a USB game disk image as DOS drive A:.
-  Press F8 to return to inteiliShell.
-- System Health: system, disk, computer-information, cooling and battery tabs,
-  with live diagnostics and readings where supported sensors are available.
-  Battery percentage and capacity health require a supported Smart Battery.
-- Background temperature monitoring and warnings on supported hardware.
-- PS/2 and supported USB keyboards, built-in games, demos and audio
-  Easter eggs.
-- Willburd build configuration and a text-mode installation wizard.
-  After a successful installation, SETUP and INSTALL-OS are disabled in that
-  HDD's installed copy. Boot installation media to reinstall or install elsewhere.
+It is not Linux, DOS, or a hosted application. The boot code, kernel, device
+drivers, shell, applications, and games run directly on the computer.
 
-## HARDWARE AND LIMITATIONS
+`MS-DOS` opens a separate MS-DOS 6.22 software emulator with a persistent
+private C: drive; F8 returns to inteiliShell. See
+[DOS emulator setup, media controls, and compatibility](kernel/msdos/README.md).
 
-The kernel is 32-bit IA-32, supporting Intel 80386-compatible CPUs and newer.
-Compatible x86-64 computers run this same 32-bit kernel. BIOS or working
-legacy/CSM boot, compatible VGA display and PC hardware interfaces are
-required. Allow at least 8 MiB RAM; 16 MiB or more is recommended. Applications
-and the DOS emulator can need additional memory and storage.
+## Compatibility baseline
 
-Hardware support depends on the selected build profile and actual devices.
-USB storage requires a supported xHCI controller; USB keyboard support alone
-does not imply storage support. Pure UEFI-only boot, NVMe and RAID are not
-supported. Automatic fan control is not implemented: monitoring does not
-replace firmware thermal protection.
+If an installed HDD stops booting after power-off or a BIOS visit, see
+[non-formatting boot recovery](BOOT_RECOVERY.md). Boot a newly rebuilt ISO and
+use the confirmed `BOOTREPAIR` command; do not erase the disk to repair boot code.
 
-MS-DOS disk images are not included in the GitHub repository. Users must
-supply their own licensed images. DOS compatibility and disk reading are
-works in progress; not every DOS program or hardware configuration will work.
-USB installation images remain read-only; the DOS virtual HDD stays on
-native storage. Back up existing files before installation or disk changes.
+The universal build favors standardized legacy interfaces:
 
-## GETTING STARTED
+| Area | Baseline |
+|---|---|
+| CPU | Intel 80386-compatible or newer |
+| Memory | 8 MiB minimum for the current full build; 16 MiB+ recommended |
+| Firmware | PC-compatible BIOS |
+| Display | VGA-compatible 80×25 color text mode |
+| Interrupt controller | Dual 8259 PIC |
+| Timer | 8253/8254 PIT |
+| Keyboard | 8042/PS/2-compatible controller |
+| Boot media | BIOS CD boot through GRUB or raw CHS floppy boot |
+| Storage | ATA/ATAPI PIO compatibility interfaces |
 
-Read the build guide (`inteiliDOS/BUILD.md`), configure a hardware profile with Willburd, and build
-the boot media. Test in an emulator before installing on physical hardware.
-Building requires a bare-metal i686-elf toolchain and the dependencies listed
-in the build guide.
-
-Useful inteiliShell commands:
+Kernel C code is compiled with:
 
 ```text
-  HELP          Show available commands.
-  HEALTH        Open System Health.
-  USB /MOUNT    Mount supported USB drives.
-  USB /COPY     Choose one USB file and its destination.
-  USB /FORMAT   Confirmed whole-USB quick format as FAT16, FAT32 or exFAT.
-  USB /EJECT    Safely release USB storage.
-  MS-DOS        Enter the DOS emulator.
-  MS-DOS /USB   Load supplied DOS installation images from USB.
+-m32 -march=i386 -mtune=i386 -O1
+-msoft-float -mno-mmx -mno-sse -mno-sse2
 ```
 
-## DOCUMENTATION
+The operating system does not require CPUID, CMOV, MMX, SSE, APIC, USB, ACPI,
+or PCI to start. Optional drivers can use later hardware when it is present.
 
-Repository paths:
+See [COMPATIBILITY.md](COMPATIBILITY.md) for detailed boundaries and testing
+recommendations.
+
+## Features
+
+### Kernel and hardware
+
+- Multiboot1 kernel entry for GRUB
+- Raw 1.44 MB floppy boot image using BIOS CHS reads
+- 32-bit protected mode with GDT and IDT
+- All CPU exception vectors and 16 hardware IRQ lines
+- Dual 8259 PIC and 8254 PIT
+- VGA text console
+- PS/2 keyboard input
+- Physical page bitmap and 2 MB kernel heap
+- ATA/IDE and ATAPI PIO detection
+- CD-ROM reading and ejection
+- Floppy disk controller and FAT12 reader
+- ISO 9660 CD-ROM filesystem reader
+- Optional PCI, UHCI, AC'97, and HDA-related code
+
+The universal startup path uses PS/2 input. UHCI USB probing is not enabled
+automatically because many early systems do not implement PCI configuration
+space.
+
+### Shell and applications
+
+- IntelliShell command prompt with command history
+- Plain-English command aliases
+- IEdit text editor
+- InteiliBASIC interpreter
+- InteiliSheets spreadsheet
+- InteiliTalk text-to-speech through the PC speaker
+- LaunchPad program manager
+- InteiliFile Manager
+- SETUP disk installation utility
+- Tetris
+- TOUR text adventure
+- Daisy Bell and Still Alive audio demonstrations
+- KCS cassette `CSAVE` and `CLOAD` support
+
+Hardware-dependent applications remain available but may report that their
+required controller is absent.
+
+## Willburd the Setup Wizard
+
+`build.sh` is guided by **Willburd the Setup Wizard**, a wizard-themed
+interactive assistant. Willburd asks about the target computer's processor,
+RAM, boot media, keyboard, supported IDE storage, floppy drive, and optional
+audio capture.
+
+Every hardware question offers:
 
 ```text
-  inteiliDOS/BUILD.md                Build instructions.
-  inteiliDOS/SYSTEM_REQUIREMENTS.txt Detailed requirements.
-  inteiliDOS/MODERN_HARDWARE.md       Hardware profiles and firmware guidance.
-  inteiliDOS/USB_STORAGE.md           USB commands and supported media.
-  inteiliDOS/DOS_COMPATIBILITY.md     DOS setup, controls and limitations.
-  inteiliDOS/for_developers.md        Development reference.
+H) How do I find the correct answer?
 ```
 
-License and attribution information is included in the source documentation.
+Willburd then explains where to look on the case, power-on screen, cables, or
+BIOS Setup.
 
-## CREDITS
+The answers are written to:
 
-The following credits identify the creators and contributor teams of inteiliDOS,
-its incorporated software, and its build, installation and testing tools.
-Upstream projects maintain their complete individual contributor lists.
+```text
+configurations/config.h
+```
 
-### inteiliDOS and incorporated software
+The generated header controls kernel startup and optional hardware probes.
+Re-run `build.sh` whenever the target computer changes.
 
-- **inteiliDOS** — **Inteilix Software Corporation**, the original author,
-  and inteiliDOS contributors.
-- **SAM (Software Automatic Mouth) text-to-speech** — **s-macke** and the
-  [SAM project contributors](https://github.com/s-macke/SAM), whose C port
-  provides the basis for the speech code adapted in `shell/sam/`.
-  The original Commodore 64 SAM was published by **Don't Ask Software**
-  (later **SoftVoice, Inc.**).
-- **8086tiny CPU emulator and companion BIOS** — **Adrian Cable** and
-  [8086tiny contributors](https://github.com/adriancable/8086tiny).
-  The checked companion BIOS and adapted firmware/device bridge are retained.
-  The adapted interpreter, BIOS and local
-  compatibility work retain their applicable MIT notices; see
-  `kernel/msdos/LICENSE.txt` and `kernel/msdos/README.md`.
-- **tiny386 CPU core** — **Chunhui He**
-  ([upstream project](https://github.com/hchunhui/tiny386)), providing the
-  486 protected-mode/paging interpreter. Retain its BSD-3-Clause
-  license in `kernel/msdos/tiny386/LICENSE`.
-- **Berkeley SoftFloat Release 3e** — **John R. Hauser / The Regents of the
-  University of California** ([upstream](https://www.jhauser.us/arithmetic/SoftFloat.html)).
-  Integer-only 80-bit arithmetic for the optional DOS x87 interpreter.
-  Retain its BSD-3-Clause notice in `kernel/msdos/softfloat/LICENSE`.
-- **Nuked OPL3 1.8** — **Nuke.YKT**
-  ([upstream](https://github.com/nukeykt/Nuked-OPL3)), integer-only AdLib/OPL
-  FM synthesis for DOS games. Retain its LGPL-2.1-or-later license, source and
-  relinking materials; see `kernel/msdos/opl3/LICENSE` and its README.
-- **FatFs FAT/exFAT filesystem library and Unicode support** — **ChaN**
-  ([FatFs project](https://elm-chan.org/fsw/ff/)), with upstream contributor
-  and copyright notices retained in `kernel/fatfs/`. The vendored source
-  was obtained through the **Zephyr Project's FatFs mirror**.
-- **[MS-DOS 6.22](https://en.wikipedia.org/wiki/MS-DOS#MS-DOS_6.x) — Microsoft Corporation**. This is separately supplied
-  guest software, not part of inteiliDOS and not included in this repository.
-  Users must supply their own licensed disk images.
+Willburd builds only the selected boot media. Choosing “Both” produces the ISO
+and raw floppy image.
 
-### Build, installation and testing software
+To generate the header without compiling:
 
-These are host-side tools, not additional operating systems or libraries
-running inside the inteiliDOS kernel.
+```bash
+./build.sh --config-only
+```
 
-- **GCC, GNU Binutils, GNU Make, GNU GRUB, GDB, GNU Bison, GNU Texinfo,
-  GNU Wget and GNU tar** — the **GNU Project**, their respective authors
-  and contributor teams, and the **Free Software Foundation**.
-  See the [GNU software directory](https://www.gnu.org/software/) for the
-  individual projects and their author notices.
-- **NASM** — original authors **Simon Tatham** and **Julian Hall**, and
-  the [NASM development team](https://www.nasm.us/).
-- **CMake** — **Kitware, Inc.** and the
-  [CMake contributors](https://cmake.org/).
-- **xorriso / libisoburn** — **Thomas Schmitt** and the
-  [libburnia project contributors](https://www.gnu.org/software/xorriso/).
-- **QEMU** — original author **Fabrice Bellard** and the
-  [QEMU contributors](https://www.qemu.org/).
-- **DOSBox** — the [DOSBox team and contributors](https://www.dosbox.com/),
-  for optional host-side DOS testing.
-- **mtools** — original author **Emmet P. Gray**, **Alain Knaff** and
-  [mtools contributors](https://www.gnu.org/software/mtools/).
-- **Python** — original creator **Guido van Rossum**, the
-  **Python Software Foundation** and [Python contributors](https://www.python.org/).
-- **GMP, MPFR, MPC and isl** — their respective upstream authors and teams:
-  [GMP](https://gmplib.org/), [MPFR](https://www.mpfr.org/),
-  [MPC](https://www.multiprecision.org/mpc/) and
-  [isl](https://libisl.sourceforge.io/).
-- **flex** — **Vern Paxson** and the
-  [flex project contributors](https://github.com/westes/flex).
-- **curl** — **Daniel Stenberg** and the
-  [curl contributors](https://curl.se/).
-- **Homebrew** — original creator **Max Howell** and the
-  [Homebrew contributors](https://brew.sh/).
-- **yay** — **Jguer** and the
-  [yay contributors](https://github.com/Jguer/yay).
-- **Xcode Command Line Tools** — **Apple Inc.**, with compiler technology
-  from the [LLVM/Clang project](https://llvm.org/) and its contributors.
-- **exfatprogs** — the
-  [exfatprogs authors and contributors](https://github.com/exfatprogs/exfatprogs),
-  used for exFAT filesystem validation in the test environment.
+For an unattended build using safe generic defaults:
 
-## LICENSE
+```bash
+./build.sh --defaults
+```
 
-inteiliDOS project code is licensed under the
-[Mozilla Public License Version 2.0 (MPL-2.0)](https://www.mozilla.org/MPL/2.0/).
+The compiler always remains restricted to i386 instructions, even when a newer
+processor is selected.
 
-See the `LICENSE` file for details.
+## Building
 
-Third-party components, tools, guest software and assets retain their own
-copyrights and licenses. The inteiliDOS license does not relicense them or
-grant rights to distribute MS-DOS disk images. Preserve the applicable
-upstream notices, including the 8086tiny MIT license, Nuked OPL3 LGPL license
-and FatFs notices.
+### Required tools
+
+- CMake 3.16 or newer
+- NASM
+- `i686-elf-gcc`
+- `i686-elf-ld`
+- `i686-elf-objcopy`
+- GRUB BIOS utilities, including `grub-mkrescue`
+- `xorriso`
+- `dd`
+
+`genisoimage` or `mkisofs` is optional and is used for the additional El Torito
+image.
+
+### Build command
+
+```bash
+# Run from the inteiliDOS source directory.
+./build.sh
+```
+
+To remove the existing build directory first:
+
+```bash
+./build.sh --clean
+```
+
+The only compiler target is `universal`. Hardware differences are represented
+by `configurations/config.h`, not by selecting a newer instruction set. The
+compatibility flags `--modern`, `--legacy`, and `--universal` are accepted but
+all resolve to the same i386-safe target.
+
+### Outputs
+
+Build products are written to `build_1990s/`:
+
+| File | Purpose |
+|---|---|
+| `inteiliDOS_1990s.iso` | GRUB BIOS bootable CD image |
+| `inteiliDOS_1990s_floppy.img` | Raw 1.44 MB CHS floppy image |
+| `inteilidOS.elf` | ELF kernel with symbols |
+| `inteilidOS.bin` | Flat kernel binary |
+
+If `genisoimage` or `mkisofs` is installed, the build can also create an El
+Torito image based on the floppy boot path.
+
+## Running in QEMU
+
+Build and boot the universal ISO:
+
+```bash
+qemu-system-i386 \
+  -cdrom build_1990s/inteiliDOS_1990s.iso \
+  -cpu 486 \
+  -m 16
+```
+
+Boot the raw floppy image:
+
+```bash
+qemu-system-i386 \
+  -drive file=build_1990s/inteiliDOS_1990s_floppy.img,format=raw,if=floppy \
+  -cpu 486 \
+  -m 16
+```
+
+CMake convenience targets are also available:
+
+```bash
+cmake --build build_1990s --target run
+cmake --build build_1990s --target run-legacy
+cmake --build build_1990s --target run-floppy
+```
+
+QEMU does not provide a 386 CPU model in every release, so the automated run
+targets use its 486 model. The generated kernel remains restricted to i386
+instructions.
+
+## Installing on physical media
+
+Writing a disk image destroys the previous contents of the destination.
+Confirm the device name before running either command.
+
+### Physical floppy
+
+```bash
+sudo dd \
+  if=build_1990s/inteiliDOS_1990s_floppy.img \
+  of=/dev/fd0 \
+  bs=512 \
+  conv=fsync
+```
+
+### CD-ROM
+
+At inteiliShell, use these commands with a detected ATAPI CD-ROM drive:
+
+Both IDE and [SATA/AHCI optical drives](SATA_OPTICAL.md) are supported. SATA
+optical support requires an AHCI-enabled profile and the CD-ROM driver enabled.
+
+| Command | Action |
+|---|---|
+| `CDROM` | Show command usage. |
+| `CDROM /DRIVE-INFO` | Show detected drives, readable-disc capacity and ISO9660 volume information. |
+| `CDROM /EJECT` | Open the first drive with a readable disc, or the first detected drive if all trays are empty. |
+| `CDROM /LIST` | List the ISO9660 root directory on each inserted readable data disc, including folders and file sizes. |
+| `CDROM /RUN` | Open LaunchPad's CD-only browser to choose a native `.ELF` program. Folders remain browsable; other file types are hidden. |
+
+In the `/RUN` browser, use the arrow keys and Enter to choose a program or
+enter a folder, Backspace to go up, F2 to switch between detected CD-ROM
+drives, F3 to rescan changed media, and Esc to return to the shell. Programs
+use the existing ELF loader, validation and launch-confirmation dialog.
+Opening ordinary LaunchPad still shows its usual file types and floppy sources.
+
+Information and listings are read-only and refreshed from the drive at each
+command. Empty trays, rejected eject commands, read failures and unsupported
+filesystems are reported rather than replaced with sample contents.
+Only ISO9660 data-disc listings are supported (not audio CD, Joliet or Rock
+Ridge names). `/LIST` displays at most 64 root entries per disc and warns when
+that limit is reached; use `/RUN` to browse folders containing ELF programs.
+After changing a disc in an open tray, close the tray before retrying.
+
+Burn `build_1990s/inteiliDOS_1990s.iso` as an image, not as a regular file.
+Older optical drives are generally more reliable with CD-R media written at a
+low speed.
+
+The GRUB menu contains:
+
+```text
+inteiliDOS
+inteiliDOS — Recovery
+inteiliDOS — Install to IDE HDD
+```
+
+## Boot and memory behavior
+
+### GRUB path
+
+GRUB loads `inteilidOS.elf`, supplies the Multiboot1 loader magic and memory
+information, and jumps to `_start`. The kernel uses the supplied memory map to
+initialize its physical page bitmap.
+
+### Raw floppy path
+
+`mbr_legacy.asm`:
+
+1. Initializes real-mode segments and the stack.
+2. Requests A20 through BIOS services and Fast A20.
+3. Reads conventional and extended memory totals from the BIOS.
+4. Detects disk geometry with `INT 13h AH=08h`.
+5. Loads the kernel one sector at a time with `INT 13h AH=02h`.
+6. Copies sectors to physical address `0x00100000` through unreal mode.
+7. Enters 32-bit protected mode and passes basic memory totals to the kernel.
+
+The boot sector is exactly 512 bytes and ends with the `55 AA` signature.
+
+## Project structure
+
+```text
+boot/                         Bootstrap assembly and BIOS boot sectors
+kernel/                       Kernel, memory, interrupt, and device drivers
+shell/                        IntelliShell and built-in applications
+shell/sam/                    SAM speech synthesizer
+tetris/                       Tetris game
+daisy_bell_easter_egg/        Daisy Bell demonstration
+want_you_gone_easter_egg/     GLADOS: Want You Gone, amber-screen lyrics + MIDI
+grub/                         GRUB configurations
+cmake/                        Toolchain and binary-header helpers
+configurations/config.h       Generated target-computer hardware profile
+CMakeLists.txt                Universal i386 build definition
+build.sh                      Build entry point
+BUILD.md                      Extended toolchain instructions
+COMPATIBILITY.md              Hardware strategy and known boundaries
+for_developers.md             Architecture and contribution guide
+```
+
+## Background temperature and fan monitoring
+
+The kernel checks supported thermal monitors every 500 ms, independently of
+the dashboard. Run `HEALTH`, then select **4 Cooling** for fresh temperature
+channels, verified CPU readings when available, fan RPM/status and warnings.
+Existing BIOS-controlled cooling is unchanged. **Automatic fan activation is
+not supported**; this is not a guaranteed overheating safeguard.
+
+See [THERMAL_MONITORING.md](THERMAL_MONITORING.md) for hardware support,
+the requested OEM model limitations, advisory thresholds and diagnostics.
+
+## Known boundaries
+
+- 80286 and older processors are unsupported.
+- Non-PC-compatible firmware is unsupported.
+- A VGA-compatible display and BIOS boot path are required.
+- Native SCSI drivers are not included.
+- High-resolution VBE graphics are not implemented.
+- USB input is not a universal startup dependency.
+- Controller-specific audio capture only works on matching hardware.
+- Real hardware varies; emulator success does not replace testing on ISA-only,
+  PCI, 386, 486, and Pentium-class computers.
+
+## License and attribution
+
+inteiliDOS is open-source software. You may study, modify, use, and distribute
+the source and compiled images. Redistributed versions must clearly credit
+Inteilix Software Corporation as the original author.
+
+See [for_developers.md](for_developers.md) for development details.
