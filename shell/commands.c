@@ -19,7 +19,7 @@
 #include "../kernel/usb_storage.h"
 #include "setup.h"
 #include "health.h"
-#include "../want_you_gone_easter_egg/glados.h"
+#include "../chomp_easter_egg/chomp.h"
 #include "../daisy_bell_easter_egg/daisy.h"
 #include "../kernel/vga.h"
 #include "../kernel/keyboard.h"
@@ -492,10 +492,10 @@ static int cmd_daisy(int argc, const char *argv[]) {
     return 0;
 }
 
-/* GLADOS -- Want You Gone, black lyrics on a solid amber screen. */
-static int cmd_glados(int argc, const char *argv[]) {
+/* CHOMP -- hidden CHIP CHOMP maze-chase game. */
+static int cmd_chomp(int argc, const char *argv[]) {
     (void)argc; (void)argv;
-    glados_play();
+    chomp_run();
     return 0;
 }
 
@@ -1407,7 +1407,7 @@ int command_dispatch(const char *cmd, int argc, const char *argv[]) {
                                         return cmd_quit(argc, argv);
     if (kstrcmp(cmd, "SHEETS")   == 0 || kstrcmp(cmd, "ISHEETS") == 0)
                                         return cmd_sheets(argc, argv);
-    if (kstrcmp(cmd, "GLADOS")   == 0) return cmd_glados(argc, argv);
+    if (kstrcmp(cmd, "CHOMP")    == 0) return cmd_chomp(argc, argv);
     if (kstrcmp(cmd, "DAISY")    == 0) return cmd_daisy(argc, argv);
     if (kstrcmp(cmd, "VOLUME")   == 0 || kstrcmp(cmd, "VOL")   == 0)
                                         return cmd_volume(argc, argv);

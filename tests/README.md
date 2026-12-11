@@ -563,3 +563,10 @@ engine and resumes the same HID schedule; failed halt quarantines its DMA
 until reboot rather than reusing potentially active descriptors.
 Every complete kernel link rejects overlap with LaunchPad staging at
 `0x500000`; the test builder writes `kernel.map` alongside the ELF.
+
+`python3 tests/run_chomp_test.py [kernel.elf] [--screenshot chomp.ppm]`
+runs the CHIP CHOMP host rule tests (`chomp_game_test.c`: maze symmetry and
+reachability, steering, tunnel, Glitch targeting, release, patch disks, eating
+chain, deaths, bonus, extra life, level clear and randomized autoplay), then
+boots inteiliDOS, checks GLADOS is no longer a command, and verifies CHOMP's
+maze, movement, pause, silent speaker and Esc screen restoration.

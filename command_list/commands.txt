@@ -224,8 +224,9 @@ DEMO
 DAISY
   Show the IBM 7094-style presentation and play Daisy Bell.
 
-GLADOS
-  Play the Want You Gone presentation with black lyrics on an amber screen.
+CHOMP
+  Play CHIP CHOMP, a hidden maze-chase game: eat every data bit and dodge
+  the four Glitches. Arrows/WASD move, P pauses, Esc returns to the shell.
 
 
 7. INTEILISHELL: MS-DOS EMULATOR

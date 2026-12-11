@@ -178,7 +178,8 @@ set(SHELL_C_SOURCES
     shell/launchpad_dos.c
     shell/setup.c
     shell/health.c
-    want_you_gone_easter_egg/glados.c
+    chomp_easter_egg/chomp.c
+    chomp_easter_egg/chomp_game.c
     daisy_bell_easter_egg/daisy.c
     shell/sam/sam_phoneme.c
     shell/sam/sam_reciter.c

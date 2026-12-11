@@ -90,7 +90,7 @@ space.
 - SETUP disk installation utility
 - Tetris
 - TOUR text adventure
-- Daisy Bell and Still Alive audio demonstrations
+- Daisy Bell audio demonstration and the hidden CHIP CHOMP maze game
 - KCS cassette `CSAVE` and `CLOAD` support
 
 Hardware-dependent applications remain available but may report that their
@@ -306,7 +306,7 @@ shell/                        IntelliShell and built-in applications
 shell/sam/                    SAM speech synthesizer
 tetris/                       Tetris game
 daisy_bell_easter_egg/        Daisy Bell demonstration
-want_you_gone_easter_egg/     GLADOS: Want You Gone, amber-screen lyrics + MIDI
+chomp_easter_egg/             CHOMP: CHIP CHOMP hidden maze-chase game
 grub/                         GRUB configurations
 cmake/                        Toolchain and binary-header helpers
 configurations/config.h       Generated target-computer hardware profile
